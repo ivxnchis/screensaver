@@ -576,7 +576,10 @@
         fillBg(0.055);
         ctx.globalCompositeOperation = "lighter";
         ctx.lineCap = "round";
-        const strokes = [[], [], []];
+        // 3 colors x 4 alpha levels, so every line fades in and out smoothly while
+        // still being drawn in a handful of batched strokes.
+        const LEVELS = 4;
+        const strokes = Array.from({ length: 3 * LEVELS }, () => []);
         for (const p of this.particles) {
           const n = noise(p.x * SCALE, p.y * SCALE, t);
           const n2 = noise(p.x * SCALE * 0.35 + 50, p.y * SCALE * 0.35, t * 0.5);
@@ -587,14 +590,19 @@
           p.x += p.vx; p.y += p.vy;
           p.life++;
           if (p.life > p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) { this.spawn(p); continue; }
-          if (Math.sin((p.life / p.max) * Math.PI) >= 0.15) strokes[p.c].push(p);
+          const env = Math.sin((p.life / p.max) * Math.PI);
+          if (env > 0.06) strokes[p.c * LEVELS + Math.min(LEVELS - 1, Math.floor(env * LEVELS))].push(p);
         }
         ctx.lineWidth = 1.1;
         for (let c = 0; c < 3; c++) {
-          ctx.strokeStyle = rgba(cur.rgb[c], 0.22);
-          ctx.beginPath();
-          for (const p of strokes[c]) { ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); }
-          ctx.stroke();
+          for (let l = 0; l < LEVELS; l++) {
+            const batch = strokes[c * LEVELS + l];
+            if (!batch.length) continue;
+            ctx.strokeStyle = rgba(cur.rgb[c], 0.22 * (l + 1) / LEVELS);
+            ctx.beginPath();
+            for (const p of batch) { ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); }
+            ctx.stroke();
+          }
         }
       },
     },
@@ -753,9 +761,22 @@
     if (W) scene.init();
   }
 
+  // A whole-number pixel ratio matters in Safari/WebKit (and so in macOS screen
+  // savers that embed it): a canvas at 1.5x shown on a 2x display is resampled by
+  // a non-integer factor, which makes thin moving lines shimmer and flicker.
+  function pixelRatio() {
+    return (window.devicePixelRatio || 1) >= 1.75 ? 2 : 1;
+  }
+
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    W = window.innerWidth; H = window.innerHeight;
+    const nextDpr = pixelRatio();
+    const nextW = window.innerWidth, nextH = window.innerHeight;
+    // Embedded web views (screen savers, kiosks) can fire resize events without the
+    // size changing; restarting the scene on those wipes the canvas and makes
+    // everything blink out and back in.
+    if (nextW === W && nextH === H && nextDpr === dpr && canvas.width) return;
+    dpr = nextDpr;
+    W = nextW; H = nextH;
     canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     lw = Math.ceil(W / LOW); lh = Math.ceil(H / LOW);
@@ -763,14 +784,19 @@
     scene.init();
   }
 
-  function frame() {
+  // Animation steps are per frame, so cap drawing at ~60fps: on 120Hz displays
+  // the scenes would otherwise run at double speed with shorter, harsher trails.
+  let lastFrame = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (now - lastFrame < 1000 / 64) return;
+    lastFrame = now;
     const speed = reduced ? 0.35 : 1;
     t += 0.0009 * speed;
     const target = PALETTES[state.palette];
     for (let i = 0; i < 3; i++) cur.bg[i] = lerp(cur.bg[i], target.bg[i], 0.02);
     for (let c = 0; c < 3; c++) for (let i = 0; i < 3; i++) cur.rgb[c][i] = lerp(cur.rgb[c][i], target.rgb[c][i], 0.02);
     scene.frame(speed);
-    requestAnimationFrame(frame);
   }
 
   // =====================================================================
@@ -1054,7 +1080,12 @@
   // =====================================================================
   // Events
   // =====================================================================
-  window.addEventListener("resize", resize);
+  let resizeQueued = false;
+  window.addEventListener("resize", () => {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => { resizeQueued = false; resize(); });
+  });
   window.addEventListener("mousemove", wake);
   window.addEventListener("touchstart", wake, { passive: true });
   window.addEventListener("dblclick", e => { if (!panel.contains(e.target)) toggleFullscreen(); });
