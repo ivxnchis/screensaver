@@ -10,19 +10,23 @@
 <style>
   :root {
     --bg: #0c0a1e;
-    --ink: #f4eef8;
+    --ink: rgb(244, 238, 248);
     --ink-soft: rgba(244, 238, 248, 0.62);
     --ink-faint: rgba(244, 238, 248, 0.32);
+    --ui: #f4eef8;
+    --ui-soft: rgba(244, 238, 248, 0.62);
+    --ui-faint: rgba(244, 238, 248, 0.16);
     --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
     --sans: "DM Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --clock-family: var(--serif);
+    --clock-weight: 400;
+    --date-family: var(--sans);
+    --fk: 1;
+    --sk: 1;
     box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0c0a1e; } }
-  :root[data-theme="dark"] { --bg: #0c0a1e; }
   *, *::before, *::after { box-sizing: inherit; margin: 0; }
-  html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+  html { height: 100%; }
   body {
     height: 100%;
     overflow: hidden;
@@ -42,77 +46,241 @@
     background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.55) 100%);
   }
 
+  /* ---------- Clock ---------- */
   .clock {
     position: fixed; inset: 0;
     display: grid; place-content: center; text-align: center;
+    padding: max(8vh, env(safe-area-inset-top, 0px)) 9vw max(8vh, env(safe-area-inset-bottom, 0px));
     pointer-events: none;
     transition: opacity 1.2s ease;
   }
   .clock.hidden { opacity: 0; }
-  .clock-inner { will-change: transform; }
+  @media (min-width: 900px) { .clock { transition: opacity 1.2s ease, right 0.35s ease; } body.panel-open .clock { right: 380px; } }
+  .clock[data-pos="top"]          { place-content: start center; }
+  .clock[data-pos="bottom"]       { place-content: end center; }
+  .clock[data-pos="top-left"]     { place-content: start start; text-align: left; }
+  .clock[data-pos="top-right"]    { place-content: start end; text-align: right; }
+  .clock[data-pos="bottom-left"]  { place-content: end start; text-align: left; }
+  .clock[data-pos="bottom-right"] { place-content: end end; text-align: right; }
+  .clock-inner { transition: transform 1s linear; }
   .time {
-    font-family: var(--serif);
-    font-weight: 400;
-    font-size: clamp(5.5rem, 22vw, 17rem);
+    font-family: var(--clock-family);
+    font-weight: var(--clock-weight);
+    font-size: calc(clamp(5.5rem, 22vw, 17rem) * var(--fk) * var(--sk));
     line-height: 0.9;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
-    text-shadow: 0 0 60px rgba(0,0,0,0.35);
+    white-space: nowrap;
+    color: var(--ink);
+    text-shadow: 0 0 40px rgba(0,0,0,0.3);
   }
-  .time .colon { opacity: 0.45; font-style: italic; padding: 0 0.04em; transition: opacity 0.4s ease; }
-  .time .colon.dim { opacity: 0.15; }
-  .time .ampm { font-style: italic; font-size: 0.28em; margin-left: 0.15em; color: var(--ink-soft); }
+  .time .colon { opacity: 0.6; padding: 0 0.1em; transition: opacity 0.4s ease; }
+  .time .colon.dim { opacity: 0.2; }
+  .time[data-font="serif"] .colon, .time[data-font="display"] .colon { opacity: 0.45; padding: 0 0.04em; }
+  .time .ampm { font-size: 0.28em; margin-left: 0.15em; color: var(--ink-soft); letter-spacing: 0; }
+  .time .sec { font-size: 0.36em; color: var(--ink-soft); letter-spacing: 0; }
+  .time .sec .colon { padding: 0 0.02em; }
+  .time[data-font="serif"] .colon, .time[data-font="serif"] .ampm,
+  .time[data-font="display"] .colon, .time[data-font="display"] .ampm { font-style: italic; }
+  .time[data-font="mono"]      { letter-spacing: -0.06em; }
+  .time[data-font="condensed"] { letter-spacing: 0; text-transform: uppercase; }
+  .time[data-font="pixel"]     { letter-spacing: 0; line-height: 0.8; }
+  .time[data-font="sans"], .time[data-font="rounded"], .time[data-font="grotesk"] { letter-spacing: -0.04em; }
   .date {
     margin-top: 1.1rem;
-    font-size: clamp(0.95rem, 1.8vw, 1.25rem);
+    font-family: var(--date-family);
+    font-size: calc(clamp(0.95rem, 1.8vw, 1.25rem) * max(0.8, var(--sk)));
     font-weight: 300;
     letter-spacing: 0.04em;
     color: var(--ink-soft);
   }
+  .date[hidden] { display: none; }
 
-  .palette-name {
+  .dimmer {
+    position: fixed; inset: 0; pointer-events: none;
+    background: #000; opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+
+  .announce {
     position: fixed;
     left: clamp(1.25rem, 3vw, 2.5rem);
     bottom: calc(clamp(1.25rem, 3vw, 2.5rem) + env(safe-area-inset-bottom, 0px));
     font-family: var(--serif);
     font-style: italic;
     font-size: 1.35rem;
-    color: var(--ink-soft);
+    color: var(--ui-soft);
     opacity: 0;
     transition: opacity 1.5s ease;
     pointer-events: none;
   }
-  .palette-name.show { opacity: 1; }
+  .announce.show { opacity: 1; }
 
   .hint {
     position: fixed;
     right: clamp(1.25rem, 3vw, 2.5rem);
     bottom: calc(clamp(1.25rem, 3vw, 2.5rem) + env(safe-area-inset-bottom, 0px));
     display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem 1.25rem;
-    max-width: calc(100% - 12rem);
+    max-width: calc(100% - 14rem);
     font-size: 0.82rem;
-    color: var(--ink-faint);
+    color: var(--ui-soft);
     opacity: 0;
     transition: opacity 0.6s ease;
+    pointer-events: none;
   }
-  .hint.show { opacity: 1; }
+  .hint.show { opacity: 0.75; }
   .hint span { white-space: nowrap; }
   kbd {
     font-family: var(--sans);
     font-size: 0.75rem;
     font-weight: 500;
-    color: var(--ink-soft);
-    border: 1px solid var(--ink-faint);
+    color: var(--ui);
+    border: 1px solid var(--ui-faint);
     border-radius: 5px;
     padding: 0.1em 0.45em;
     margin-right: 0.35em;
   }
-  @media (max-width: 600px) { .hint { display: none; } }
+  @media (max-width: 760px) { .hint { display: none; } }
+
+  .gear {
+    position: fixed;
+    top: calc(clamp(1rem, 2.5vw, 2rem) + env(safe-area-inset-top, 0px));
+    right: clamp(1rem, 2.5vw, 2rem);
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.55rem 0.9rem;
+    font: 500 0.85rem var(--sans);
+    color: var(--ui);
+    background: rgba(255,255,255,0.08);
+    border: 1px solid var(--ui-faint);
+    border-radius: 999px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease, background 0.2s ease;
+  }
+  .gear.show { opacity: 1; pointer-events: auto; }
+  .gear:hover { background: rgba(255,255,255,0.14); }
+  .gear svg { width: 1rem; height: 1rem; }
+
+  /* ---------- Customize panel ---------- */
+  .panel {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: min(380px, 100%);
+    display: flex; flex-direction: column;
+    background: rgba(14, 12, 24, 0.82);
+    backdrop-filter: blur(22px) saturate(1.3);
+    -webkit-backdrop-filter: blur(22px) saturate(1.3);
+    border-left: 1px solid var(--ui-faint);
+    color: var(--ui);
+    font-size: 0.875rem;
+    transform: translateX(100%);
+    visibility: hidden;
+    transition: transform 0.35s cubic-bezier(.2,.8,.2,1), visibility 0s linear 0.35s;
+    z-index: 10;
+    user-select: text;
+  }
+  .panel.open { transform: none; visibility: visible; transition: transform 0.35s cubic-bezier(.2,.8,.2,1); }
+  body.idle .panel, body.idle .panel * { cursor: auto; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: calc(1.1rem + env(safe-area-inset-top, 0px)) 1.25rem 0.75rem;
+  }
+  .panel-head h2 { font: italic 400 1.6rem var(--serif); }
+  .icon-btn {
+    width: 2rem; height: 2rem; display: grid; place-items: center;
+    background: none; border: 0; border-radius: 8px; color: var(--ui-soft); cursor: pointer;
+    font-size: 1.3rem; line-height: 1;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,0.08); color: var(--ui); }
+  .panel-body { flex: 1; overflow-y: auto; padding: 0 1.25rem 1rem; }
+  .field { padding: 0.85rem 0; border-top: 1px solid rgba(255,255,255,0.06); }
+  .field:first-child { border-top: 0; }
+  .field-label {
+    display: flex; justify-content: space-between;
+    margin-bottom: 0.6rem;
+    font-size: 0.72rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ui-soft);
+  }
+  .field-label output { letter-spacing: 0; text-transform: none; color: var(--ui); }
+  .field.inline { display: flex; align-items: center; justify-content: space-between; }
+  .field.inline .field-label { margin: 0; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chip {
+    padding: 0.42rem 0.75rem;
+    font: 400 0.82rem var(--sans);
+    color: var(--ui-soft);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .chip:hover { color: var(--ui); background: rgba(255,255,255,0.08); }
+  .chip[aria-pressed="true"] { color: #14111f; background: var(--ui); border-color: var(--ui); }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+  .presets .chip { text-align: left; padding: 0.5rem 0.6rem; }
+  .presets .chip b { font-weight: 500; margin-right: 0.35rem; opacity: 0.6; }
+
+  .fonts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+  .font-tile { padding: 0.55rem 0.4rem 0.45rem; text-align: center; }
+  .font-tile .sample { display: block; font-size: 1.6rem; line-height: 1.1; color: inherit; white-space: nowrap; }
+  .font-tile .name { display: block; margin-top: 0.2rem; font-size: 0.68rem; opacity: 0.75; }
+
+  .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+  .swatch {
+    aspect-ratio: 1; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; outline: 1px solid rgba(255,255,255,0.12); outline-offset: -1px;
+    padding: 0;
+  }
+  .swatch[aria-pressed="true"] { border-color: var(--ui); outline-color: transparent; }
+
+  .switch {
+    position: relative; width: 2.6rem; height: 1.5rem; flex: none;
+    border-radius: 999px; border: 0; cursor: pointer;
+    background: rgba(255,255,255,0.14);
+    transition: background 0.2s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 0.2rem; left: 0.2rem;
+    width: 1.1rem; height: 1.1rem; border-radius: 50%;
+    background: var(--ui); transition: transform 0.2s;
+  }
+  .switch[aria-checked="true"] { background: #7b5cff; }
+  .switch[aria-checked="true"]::after { transform: translateX(1.1rem); }
+
+  input[type="range"] { width: 100%; accent-color: #b9a6ff; }
+
+  .panel-foot {
+    padding: 1rem 1.25rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ui-faint);
+    background: rgba(0,0,0,0.2);
+  }
+  .urlrow { display: flex; gap: 0.5rem; }
+  .urlrow input {
+    flex: 1; min-width: 0;
+    padding: 0.55rem 0.7rem;
+    font: 400 0.8rem ui-monospace, "SF Mono", Menlo, monospace;
+    color: var(--ui);
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+  }
+  .btn {
+    padding: 0.55rem 0.95rem;
+    font: 500 0.82rem var(--sans);
+    color: #14111f; background: var(--ui);
+    border: 0; border-radius: 8px; cursor: pointer;
+  }
+  .note { margin-top: 0.6rem; font-size: 0.75rem; line-height: 1.45; color: var(--ui-soft); }
+  .panel :focus-visible { outline: 2px solid #b9a6ff; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
-<div class="vignette"></div>
+<div class="vignette" id="vignette"></div>
 
 <div class="clock" id="clock" aria-live="off">
   <div class="clock-inner" id="clockInner">
@@ -121,41 +289,218 @@
   </div>
 </div>
 
-<div class="palette-name" id="paletteName"></div>
+<div class="dimmer" id="dim"></div>
+<div class="announce" id="announce"></div>
 
 <div class="hint" id="hint">
+  <span><kbd>S</kbd>Customize</span>
+  <span><kbd>1</kbd>–<kbd>9</kbd>Presets</span>
+  <span><kbd>Space</kbd>Colors</span>
+  <span><kbd>B</kbd>Background</span>
+  <span><kbd>T</kbd>Font</span>
+  <span><kbd>C</kbd>Clock</span>
   <span><kbd>F</kbd>Fullscreen</span>
-  <span><kbd>Space</kbd>Next palette</span>
-  <span><kbd>C</kbd>Show or hide clock</span>
-  <span><kbd>H</kbd>12 or 24 hour</span>
 </div>
+
+<button class="gear" id="gear" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+  Customize
+</button>
+
+<aside class="panel" id="panel" aria-label="Customize">
+  <div class="panel-head">
+    <h2>Customize</h2>
+    <button class="icon-btn" id="closePanel" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="panel-body" id="fields"></div>
+  <div class="panel-foot">
+    <div class="field-label">Link for this look</div>
+    <div class="urlrow">
+      <input id="url" readonly aria-label="Link for this look">
+      <button class="btn" id="copy" type="button">Copy</button>
+    </div>
+    <p class="note">Open this link in your screensaver app and it starts with exactly this look, no setup needed.</p>
+  </div>
+</aside>
 
 <script>
 (() => {
-  // ---------- Palettes ----------
-  const PALETTES = [
-    { name: "Dusk",  bg: [12, 10, 30], cols: ["#7b5cff", "#ff6fa3", "#ffb86b"] },
-    { name: "Tide",  bg: [4, 15, 26],  cols: ["#1fb5c9", "#4d7cff", "#bff4ff"] },
-    { name: "Ember", bg: [20, 8, 7],   cols: ["#ff5a36", "#ffa53d", "#ffe2b0"] },
-    { name: "Moss",  bg: [6, 17, 14],  cols: ["#3ddc97", "#c6f26b", "#5fb7a5"] },
-    { name: "Bloom", bg: [17, 8, 22],  cols: ["#e36bff", "#6b8bff", "#ffc8e8"] },
-  ];
+  // =====================================================================
+  // Options
+  // =====================================================================
+  const PALETTES = {
+    dusk:    { name: "Dusk",    bg: [12, 10, 30], cols: ["#7b5cff", "#ff6fa3", "#ffb86b"] },
+    tide:    { name: "Tide",    bg: [4, 15, 26],  cols: ["#1fb5c9", "#4d7cff", "#bff4ff"] },
+    ember:   { name: "Ember",   bg: [20, 8, 7],   cols: ["#ff5a36", "#ffa53d", "#ffe2b0"] },
+    moss:    { name: "Moss",    bg: [6, 17, 14],  cols: ["#3ddc97", "#c6f26b", "#5fb7a5"] },
+    bloom:   { name: "Bloom",   bg: [17, 8, 22],  cols: ["#e36bff", "#6b8bff", "#ffc8e8"] },
+    sakura:  { name: "Sakura",  bg: [22, 10, 16], cols: ["#ffb7c5", "#ff7aa2", "#fff0f3"] },
+    glacier: { name: "Glacier", bg: [6, 10, 18],  cols: ["#a5d8ff", "#e0f2ff", "#748ffc"] },
+    citrus:  { name: "Citrus",  bg: [14, 12, 4],  cols: ["#ffd23f", "#a8e05f", "#ff8a3d"] },
+    noir:    { name: "Noir",    bg: [8, 8, 10],   cols: ["#e8e8ee", "#8a8a99", "#4a4a58"] },
+    night:   { name: "Night",   bg: [10, 2, 2],   cols: ["#b3261e", "#7a1410", "#ff6b4a"] },
+  };
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  PALETTES.forEach(p => p.rgb = p.cols.map(hex));
+  Object.values(PALETTES).forEach(p => p.rgb = p.cols.map(hex));
+  const PALETTE_KEYS = Object.keys(PALETTES);
+
+  const SCENES_META = {
+    flow:   "Flow",
+    aurora: "Aurora",
+    glow:   "Glow",
+    stars:  "Stars",
+    waves:  "Waves",
+    solid:  "Solid",
+  };
+  const SCENE_KEYS = Object.keys(SCENES_META);
+
+  const FONTS = {
+    serif:     { name: "Serif",     family: 'var(--serif)', weight: 400, scale: 1 },
+    sans:      { name: "Sans",      family: '"Manrope", system-ui, sans-serif', weight: 200, scale: 0.92, q: "Manrope:wght@200" },
+    grotesk:   { name: "Grotesk",   family: '"Space Grotesk", system-ui, sans-serif', weight: 300, scale: 0.9, q: "Space+Grotesk:wght@300" },
+    rounded:   { name: "Rounded",   family: '"Nunito", system-ui, sans-serif', weight: 200, scale: 0.92, q: "Nunito:wght@200" },
+    display:   { name: "Display",   family: '"Fraunces", Georgia, serif', weight: 300, scale: 0.95, q: "Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300" },
+    condensed: { name: "Condensed", family: '"Oswald", "Arial Narrow", sans-serif', weight: 300, scale: 1.12, q: "Oswald:wght@300" },
+    mono:      { name: "Mono",      family: '"JetBrains Mono", ui-monospace, monospace', weight: 200, scale: 0.8, q: "JetBrains+Mono:wght@200", date: true },
+    pixel:     { name: "Pixel",     family: '"VT323", ui-monospace, monospace', weight: 400, scale: 1.3, q: "VT323", date: true },
+    script:    { name: "Script",    family: '"Italiana", Georgia, serif', weight: 400, scale: 1, q: "Italiana" },
+  };
+  const FONT_KEYS = Object.keys(FONTS);
+
+  const SIZES = { s: 0.55, m: 0.75, l: 1, xl: 1.3 };
+  const POSITIONS = {
+    "center": "Center", "top": "Top", "bottom": "Bottom",
+    "top-left": "Top left", "top-right": "Top right",
+    "bottom-left": "Bottom left", "bottom-right": "Bottom right",
+  };
+
+  const DEFAULTS = {
+    bg: "flow", palette: "dusk", font: "serif",
+    clock: "24", seconds: false, date: true, size: "l", pos: "center",
+    ink: "white", dim: 0, cycle: false,
+  };
+
+  const PRESETS = [
+    { key: "drift",     name: "Drift",     state: {} },
+    { key: "starlight", name: "Starlight", state: { bg: "stars", palette: "glacier", font: "sans" } },
+    { key: "northern",  name: "Northern",  state: { bg: "aurora", palette: "moss", font: "grotesk", size: "m" } },
+    { key: "ember",     name: "Ember",     state: { bg: "waves", palette: "ember", font: "display" } },
+    { key: "bloom",     name: "Bloom",     state: { bg: "glow", palette: "bloom", font: "rounded", ink: "tint" } },
+    { key: "terminal",  name: "Terminal",  state: { bg: "flow", palette: "noir", font: "mono", seconds: true, size: "m" } },
+    { key: "minimal",   name: "Minimal",   state: { bg: "solid", palette: "noir", font: "condensed", date: false } },
+    { key: "arcade",    name: "Arcade",    state: { bg: "waves", palette: "citrus", font: "pixel", seconds: true, ink: "tint" } },
+    { key: "bedside",   name: "Bedside",   state: { bg: "solid", palette: "night", font: "sans", clock: "12", date: false, size: "m", ink: "tint", dim: 40 } },
+  ];
+  PRESETS.forEach(p => p.state = { ...DEFAULTS, ...p.state });
+
+  // URL keys and the friendlier aliases they accept
+  const ALIASES = {
+    bg: "bg", background: "bg", scene: "bg", b: "bg",
+    palette: "palette", colors: "palette", colours: "palette", p: "palette",
+    font: "font", f: "font", typeface: "font",
+    clock: "clock", h: "clock", hours: "clock",
+    seconds: "seconds", sec: "seconds",
+    date: "date",
+    size: "size",
+    pos: "pos", position: "pos",
+    ink: "ink", text: "ink",
+    dim: "dim",
+    cycle: "cycle",
+  };
+
+  // =====================================================================
+  // State & URL
+  // =====================================================================
+  const truthy = v => v === true || ["1", "true", "on", "yes", "y"].includes(String(v).toLowerCase());
+  function sanitize(src) {
+    const s = { ...DEFAULTS };
+    const v = k => src[k] === undefined || src[k] === null ? undefined : String(src[k]).toLowerCase();
+    if (SCENES_META[v("bg")]) s.bg = v("bg");
+    if (PALETTES[v("palette")]) s.palette = v("palette");
+    if (FONTS[v("font")]) s.font = v("font");
+    const c = v("clock");
+    if (c !== undefined) s.clock = c === "12" ? "12" : ["off", "0", "false", "no", "hide"].includes(c) ? "off" : "24";
+    if (src.seconds !== undefined) s.seconds = truthy(src.seconds);
+    if (src.date !== undefined) s.date = truthy(src.date);
+    if (SIZES[v("size")]) s.size = v("size");
+    if (POSITIONS[v("pos")]) s.pos = v("pos");
+    if (v("ink") === "tint" || v("ink") === "white") s.ink = v("ink");
+    const d = parseInt(src.dim, 10);
+    if (!isNaN(d)) s.dim = Math.max(0, Math.min(90, d));
+    if (src.cycle !== undefined) s.cycle = truthy(src.cycle);
+    return s;
+  }
+
+  function parseURL() {
+    const parts = (location.search.slice(1) + "&" + location.hash.slice(1))
+      .split(/[&;]/).map(s => s.trim()).filter(Boolean);
+    let base = null, setup = false;
+    const over = {};
+    for (const part of parts) {
+      const eq = part.indexOf("=");
+      let k, v;
+      try {
+        k = decodeURIComponent(eq < 0 ? part : part.slice(0, eq)).toLowerCase().trim();
+        v = eq < 0 ? null : decodeURIComponent(part.slice(eq + 1)).trim();
+      } catch { continue; }
+      if (v === null) {
+        if (/^\d+$/.test(k) && PRESETS[+k - 1]) { base = PRESETS[+k - 1].state; continue; }
+        const named = PRESETS.find(p => p.key === k);
+        if (named) { base = named.state; continue; }
+        if (k === "setup" || k === "settings" || k === "customize") { setup = true; continue; }
+        continue;
+      }
+      if (k === "preset") {
+        const p = PRESETS[+v - 1] || PRESETS.find(p => p.key === v.toLowerCase());
+        if (p) base = p.state;
+        continue;
+      }
+      if (ALIASES[k]) over[ALIASES[k]] = v;
+    }
+    const has = base || Object.keys(over).length;
+    return { state: has ? sanitize({ ...(base || DEFAULTS), ...over }) : null, setup };
+  }
+
+  const same = (a, b) => Object.keys(DEFAULTS).every(k => a[k] === b[k]);
+  function toHash(s) {
+    const i = PRESETS.findIndex(p => same(p.state, s));
+    if (i >= 0) return String(i + 1);
+    const out = [`bg=${s.bg}`, `palette=${s.palette}`, `font=${s.font}`];
+    if (s.clock !== DEFAULTS.clock) out.push(`clock=${s.clock}`);
+    if (s.seconds) out.push("seconds=1");
+    if (!s.date) out.push("date=0");
+    if (s.size !== DEFAULTS.size) out.push(`size=${s.size}`);
+    if (s.pos !== DEFAULTS.pos) out.push(`pos=${s.pos}`);
+    if (s.ink !== DEFAULTS.ink) out.push(`ink=${s.ink}`);
+    if (s.dim) out.push(`dim=${s.dim}`);
+    if (s.cycle) out.push("cycle=1");
+    return out.join("&");
+  }
+  const shareURL = s => location.origin + location.pathname + "#" + toHash(s);
 
   const store = {
     get(k, d) { try { const v = localStorage.getItem("drift:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem("drift:" + k, JSON.stringify(v)); } catch {} }
   };
+  function storedState() {
+    const saved = store.get("state", null);
+    if (saved) return sanitize(saved);
+    // carry over settings from the older version
+    const legacy = {};
+    const pi = store.get("palette", null);
+    if (pi !== null) legacy.palette = PALETTE_KEYS[pi];
+    if (store.get("clock", true) === false) legacy.clock = "off";
+    else if (store.get("h24", true) === false) legacy.clock = "12";
+    return sanitize(legacy);
+  }
 
-  let paletteIdx = Math.min(store.get("palette", 0), PALETTES.length - 1);
-  let showClock = store.get("clock", true);
-  let use24 = store.get("h24", true);
+  const initial = parseURL();
+  let state = initial.state || storedState();
+  let lastFormat = state.clock === "off" ? "24" : state.clock;
 
-  // current colors blend toward target
-  let cur = { bg: [...PALETTES[paletteIdx].bg], rgb: PALETTES[paletteIdx].rgb.map(c => [...c]) };
-
-  // ---------- Perlin noise ----------
+  // =====================================================================
+  // Noise
+  // =====================================================================
   const perm = new Uint8Array(512);
   (() => {
     const p = Array.from({ length: 256 }, (_, i) => i);
@@ -184,111 +529,279 @@
       w);
   }
 
-  // ---------- Canvas ----------
+  // =====================================================================
+  // Canvas & scenes
+  // =====================================================================
   const canvas = document.getElementById("c");
   const ctx = canvas.getContext("2d");
+  const off = document.createElement("canvas");
+  const octx = off.getContext("2d");
+  const LOW = 4; // offscreen downscale for soft scenes
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let W, H, dpr, particles = [];
+  let W = 0, H = 0, dpr = 1, lw = 1, lh = 1;
+  let t = Math.random() * 100;
+
+  const startPal = PALETTES[state.palette];
+  const cur = { bg: [...startPal.bg], rgb: startPal.rgb.map(c => [...c]) };
+  const rgb = c => `rgb(${c.map(Math.round).join(",")})`;
+  const rgba = (c, a) => `rgba(${c.map(Math.round).join(",")},${a})`;
+  const mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
+  const WHITE = [255, 255, 255];
+
+  function fillBg(alpha = 1) {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = alpha >= 1 ? rgb(cur.bg) : rgba(cur.bg, alpha);
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  const SCENES = {
+    flow: {
+      particles: [],
+      init() {
+        fillBg();
+        const count = Math.round(Math.min(2200, Math.max(600, (W * H) / 900)));
+        this.particles = Array.from({ length: count }, () => this.spawn({}, true));
+      },
+      spawn(p, initial) {
+        p.x = Math.random() * W; p.y = Math.random() * H;
+        p.px = p.x; p.py = p.y; p.vx = 0; p.vy = 0;
+        p.life = 0; p.max = 120 + Math.random() * 260;
+        if (initial) p.life = Math.random() * p.max;
+        p.c = Math.floor(Math.random() * 3);
+        return p;
+      },
+      frame(speed) {
+        const SCALE = 0.0018;
+        fillBg(0.055);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+        const strokes = [[], [], []];
+        for (const p of this.particles) {
+          const n = noise(p.x * SCALE, p.y * SCALE, t);
+          const n2 = noise(p.x * SCALE * 0.35 + 50, p.y * SCALE * 0.35, t * 0.5);
+          const a = (n * 2.4 + n2 * 1.6) * Math.PI * 2;
+          p.vx = p.vx * 0.9 + Math.cos(a) * 0.32 * speed;
+          p.vy = p.vy * 0.9 + Math.sin(a) * 0.32 * speed;
+          p.px = p.x; p.py = p.y;
+          p.x += p.vx; p.y += p.vy;
+          p.life++;
+          if (p.life > p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) { this.spawn(p); continue; }
+          if (Math.sin((p.life / p.max) * Math.PI) >= 0.15) strokes[p.c].push(p);
+        }
+        ctx.lineWidth = 1.1;
+        for (let c = 0; c < 3; c++) {
+          ctx.strokeStyle = rgba(cur.rgb[c], 0.22);
+          ctx.beginPath();
+          for (const p of strokes[c]) { ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); }
+          ctx.stroke();
+        }
+      },
+    },
+
+    aurora: {
+      stars: [],
+      init() {
+        fillBg();
+        const n = Math.round(Math.min(400, (W * H) / 5000));
+        this.stars = Array.from({ length: n }, () => ({
+          x: Math.random() * W, y: Math.random() * H * 0.85,
+          r: Math.random() * 0.9 + 0.3, a: Math.random() * 0.5 + 0.15, tw: Math.random() * 6.28,
+        }));
+      },
+      frame() {
+        fillBg();
+        ctx.fillStyle = "#fff";
+        for (const s of this.stars) {
+          ctx.globalAlpha = s.a * (0.75 + 0.25 * Math.sin(t * 40 + s.tw));
+          ctx.fillRect(s.x, s.y, s.r, s.r);
+        }
+        ctx.globalAlpha = 1;
+
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        octx.globalAlpha = 1;
+        octx.globalCompositeOperation = "source-over";
+        octx.clearRect(0, 0, lw, lh);
+        octx.globalCompositeOperation = "lighter";
+        for (let c = 0; c < 3; c++) {
+          const col = cur.rgb[c];
+          const g = octx.createLinearGradient(0, 0, 0, 1);
+          g.addColorStop(0, rgba(col, 0));
+          g.addColorStop(0.65, rgba(col, 0.28));
+          g.addColorStop(0.92, rgba(col, 0.85));
+          g.addColorStop(1, rgba(col, 0));
+          octx.fillStyle = g;
+          const base = lh * (0.52 + c * 0.07);
+          for (let x = 0; x < lw; x++) {
+            const wx = x * LOW;
+            const y = base + noise(wx * 0.0011, c * 3.7, t * 1.4) * lh * 0.38;
+            const len = lh * (0.22 + 0.32 * (noise(wx * 0.003, c * 5 + 2, t * 2) + 1) / 2);
+            const a = noise(wx * 0.0022, c * 7 + 11, t * 1.8) * 1.5 + 0.4;
+            if (a <= 0) continue;
+            octx.globalAlpha = Math.min(1, a);
+            octx.setTransform(1, 0, 0, len, x, y - len);
+            octx.fillRect(0, 0, 1, 1);
+          }
+        }
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        octx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.drawImage(off, 0, 0, W, H);
+      },
+    },
+
+    glow: {
+      init() { fillBg(); },
+      frame() {
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        octx.globalAlpha = 1;
+        octx.globalCompositeOperation = "source-over";
+        octx.fillStyle = rgb(cur.bg);
+        octx.fillRect(0, 0, lw, lh);
+        octx.globalCompositeOperation = "lighter";
+        const R = Math.max(lw, lh);
+        for (let i = 0; i < 6; i++) {
+          const c = cur.rgb[i % 3];
+          const x = lw * (0.5 + 0.85 * noise(i * 13.7, 0.5, t * 1.6));
+          const y = lh * (0.5 + 0.85 * noise(0.5, i * 13.7 + 4, t * 1.6));
+          const r = R * (0.32 + 0.28 * (noise(i * 5.1, i * 2.3, t * 1.2) + 1) / 2);
+          const g = octx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, rgba(c, 0.26));
+          g.addColorStop(0.45, rgba(c, 0.1));
+          g.addColorStop(1, rgba(c, 0));
+          octx.fillStyle = g;
+          octx.fillRect(0, 0, lw, lh);
+        }
+        ctx.globalCompositeOperation = "source-over";
+        ctx.drawImage(off, 0, 0, W, H);
+      },
+    },
+
+    stars: {
+      list: [],
+      init() {
+        fillBg();
+        const n = Math.round(Math.min(900, Math.max(250, (W * H) / 2200)));
+        this.list = Array.from({ length: n }, () => this.reset({}, true));
+      },
+      reset(s, initial) {
+        s.x = Math.random() * 3 - 1.5; s.y = Math.random() * 3 - 1.5;
+        s.z = initial ? 0.05 + Math.random() * 0.95 : 1;
+        s.c = Math.floor(Math.random() * 3);
+        s.tw = Math.random() * 6.28;
+        return s;
+      },
+      frame(speed) {
+        fillBg(0.45);
+        ctx.globalCompositeOperation = "lighter";
+        const cx = W / 2, cy = H / 2, R = Math.max(W, H) * 0.32;
+        const ang = t * 1.2, ca = Math.cos(ang), sa = Math.sin(ang);
+        const cols = cur.rgb.map(c => rgb(mix(c, WHITE, 0.45)));
+        for (const s of this.list) {
+          s.z -= 0.0009 * speed;
+          if (s.z < 0.04) { this.reset(s); continue; }
+          const x = s.x * ca - s.y * sa, y = s.x * sa + s.y * ca;
+          const sx = cx + (x / s.z) * R, sy = cy + (y / s.z) * R;
+          if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) { this.reset(s); continue; }
+          const near = 1 - s.z;
+          ctx.globalAlpha = Math.min(1, near * 1.6) * (0.7 + 0.3 * Math.sin(t * 60 + s.tw));
+          ctx.fillStyle = cols[s.c];
+          ctx.beginPath();
+          ctx.arc(sx, sy, 0.35 + near * near * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      },
+    },
+
+    waves: {
+      init() { fillBg(); },
+      frame() {
+        fillBg();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineWidth = 1.2;
+        ctx.lineJoin = "round";
+        const L = Math.max(16, Math.min(40, Math.round(H / 26)));
+        for (let i = 0; i < L; i++) {
+          const f = i / (L - 1);
+          const col = f < 0.5 ? mix(cur.rgb[0], cur.rgb[1], f * 2) : mix(cur.rgb[1], cur.rgb[2], (f - 0.5) * 2);
+          ctx.strokeStyle = rgba(col, 0.12 + 0.45 * Math.sin(f * Math.PI));
+          ctx.beginPath();
+          const base = H * (0.1 + 0.8 * f);
+          for (let x = -20; x <= W + 20; x += 10) {
+            const y = base
+              + noise(x * 0.0014, f * 1.6, t * 2.2) * H * 0.24
+              + noise(x * 0.005, f * 4 + 9, t * 3) * H * 0.025;
+            x === -20 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      },
+    },
+
+    solid: {
+      init() { fillBg(); },
+      frame() { fillBg(); },
+    },
+  };
+
+  let scene = null, sceneKey = null;
+  function setScene(k) {
+    if (k === sceneKey) return;
+    sceneKey = k; scene = SCENES[k];
+    document.getElementById("vignette").style.opacity = k === "solid" ? "0" : "1";
+    if (W) scene.init();
+  }
 
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = `rgb(${cur.bg.join(",")})`;
-    ctx.fillRect(0, 0, W, H);
-    const count = Math.round(Math.min(2200, Math.max(600, (W * H) / 900)));
-    particles = Array.from({ length: count }, () => spawn({}, true));
+    lw = Math.ceil(W / LOW); lh = Math.ceil(H / LOW);
+    off.width = lw; off.height = lh;
+    scene.init();
   }
-
-  function spawn(p, initial) {
-    p.x = Math.random() * W;
-    p.y = Math.random() * H;
-    p.px = p.x; p.py = p.y;
-    p.vx = 0; p.vy = 0;
-    p.life = 0;
-    p.max = 120 + Math.random() * 260;
-    if (initial) p.life = Math.random() * p.max;
-    p.c = Math.floor(Math.random() * 3);
-    p.w = 0.6 + Math.random() * 1.1;
-    return p;
-  }
-
-  const SCALE = 0.0018;
-  let t = Math.random() * 100;
 
   function frame() {
     const speed = reduced ? 0.35 : 1;
     t += 0.0009 * speed;
-
-    // blend colors toward target palette
-    const target = PALETTES[paletteIdx];
+    const target = PALETTES[state.palette];
     for (let i = 0; i < 3; i++) cur.bg[i] = lerp(cur.bg[i], target.bg[i], 0.02);
     for (let c = 0; c < 3; c++) for (let i = 0; i < 3; i++) cur.rgb[c][i] = lerp(cur.rgb[c][i], target.rgb[c][i], 0.02);
-
-    // fade trails
-    ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = `rgba(${cur.bg.map(Math.round).join(",")},0.055)`;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
-
-    const strokes = [[], [], []];
-    for (const p of particles) {
-      const n = noise(p.x * SCALE, p.y * SCALE, t);
-      const n2 = noise(p.x * SCALE * 0.35 + 50, p.y * SCALE * 0.35, t * 0.5);
-      const a = (n * 2.4 + n2 * 1.6) * Math.PI * 2;
-      p.vx = p.vx * 0.9 + Math.cos(a) * 0.32 * speed;
-      p.vy = p.vy * 0.9 + Math.sin(a) * 0.32 * speed;
-      p.px = p.x; p.py = p.y;
-      p.x += p.vx; p.y += p.vy;
-      p.life++;
-      if (p.life > p.max || p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) { spawn(p); continue; }
-      strokes[p.c].push(p);
-    }
-
-    for (let c = 0; c < 3; c++) {
-      const [r, g, b] = cur.rgb[c].map(Math.round);
-      ctx.strokeStyle = `rgba(${r},${g},${b},0.22)`;
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      for (const p of strokes[c]) {
-        // fade in / out over lifetime
-        const k = Math.sin((p.life / p.max) * Math.PI);
-        if (k < 0.15) continue;
-        ctx.moveTo(p.px, p.py);
-        ctx.lineTo(p.x, p.y);
-      }
-      ctx.stroke();
-    }
-
+    scene.frame(speed);
     requestAnimationFrame(frame);
   }
 
-  // ---------- Clock ----------
+  // =====================================================================
+  // Clock
+  // =====================================================================
+  const root = document.documentElement;
   const timeEl = document.getElementById("time");
   const dateEl = document.getElementById("date");
   const clockEl = document.getElementById("clock");
   const clockInner = document.getElementById("clockInner");
   const pad = n => String(n).padStart(2, "0");
-  let lastMin = -1;
+  let renderKey = "";
 
   function tick() {
     const now = new Date();
-    const m = now.getMinutes();
-    let h = now.getHours();
-    const colonDim = now.getSeconds() % 2 === 1;
-    if (m !== lastMin || timeEl.dataset.h24 !== String(use24)) {
-      lastMin = m;
-      timeEl.dataset.h24 = String(use24);
-      let ampm = "";
-      if (!use24) { ampm = h >= 12 ? "pm" : "am"; h = h % 12 || 12; }
-      timeEl.innerHTML = `${use24 ? pad(h) : h}<span class="colon" id="colon">:</span>${pad(m)}${ampm ? `<span class="ampm">${ampm}</span>` : ""}`;
+    const h24 = state.clock !== "12";
+    const key = [now.getHours(), now.getMinutes(), h24, state.seconds, now.getDate()].join("|");
+    if (key !== renderKey) {
+      renderKey = key;
+      let h = now.getHours(), ampm = "";
+      if (!h24) { ampm = h >= 12 ? "pm" : "am"; h = h % 12 || 12; }
+      timeEl.innerHTML =
+        `${h24 ? pad(h) : h}<span class="colon" id="colon">:</span>${pad(now.getMinutes())}` +
+        (state.seconds ? `<span class="sec"><span class="colon">:</span><span id="secv"></span></span>` : "") +
+        (ampm ? `<span class="ampm">${ampm}</span>` : "");
       dateEl.textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
     }
+    const secv = document.getElementById("secv");
+    if (secv) secv.textContent = pad(now.getSeconds());
     const colon = document.getElementById("colon");
-    if (colon) colon.classList.toggle("dim", colonDim && !reduced);
+    if (colon) colon.classList.toggle("dim", !state.seconds && !reduced && now.getSeconds() % 2 === 1);
 
     // slow drift to protect screens from burn-in
     const s = now.getTime() / 1000;
@@ -297,30 +810,219 @@
     clockInner.style.transform = `translate(${dx}vw, ${dy}vh)`;
   }
 
-  function applyClock() { clockEl.classList.toggle("hidden", !showClock); }
+  // =====================================================================
+  // Apply state
+  // =====================================================================
+  const loadedFonts = new Set();
+  function loadFont(k) {
+    const f = FONTS[k];
+    if (!f.q || loadedFonts.has(k)) return;
+    loadedFonts.add(k);
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = `https://fonts.googleapis.com/css2?family=${f.q}&display=swap`;
+    document.head.appendChild(l);
+  }
 
-  // ---------- Palette switching ----------
-  const nameEl = document.getElementById("paletteName");
-  let nameTimer;
-  function setPalette(i, announce = true) {
-    paletteIdx = (i + PALETTES.length) % PALETTES.length;
-    store.set("palette", paletteIdx);
-    if (announce) {
-      nameEl.textContent = PALETTES[paletteIdx].name;
-      nameEl.classList.add("show");
-      clearTimeout(nameTimer);
-      nameTimer = setTimeout(() => nameEl.classList.remove("show"), 2600);
+  const dimEl = document.getElementById("dim");
+  let cycleTimer;
+  function apply() {
+    const pal = PALETTES[state.palette];
+    document.body.style.backgroundColor = rgb(pal.bg);
+    const ink = state.ink === "tint" ? mix(pal.rgb[0], WHITE, 0.35) : [244, 238, 248];
+    root.style.setProperty("--ink", rgb(ink));
+    root.style.setProperty("--ink-soft", rgba(ink, 0.62));
+
+    setScene(state.bg);
+
+    const f = FONTS[state.font];
+    loadFont(state.font);
+    root.style.setProperty("--clock-family", f.family);
+    root.style.setProperty("--clock-weight", f.weight);
+    root.style.setProperty("--date-family", f.date ? f.family : "var(--sans)");
+    root.style.setProperty("--fk", f.scale);
+    root.style.setProperty("--sk", SIZES[state.size]);
+    timeEl.dataset.font = state.font;
+
+    clockEl.classList.toggle("hidden", state.clock === "off");
+    clockEl.dataset.pos = state.pos;
+    dateEl.hidden = !state.date;
+    dimEl.style.opacity = state.dim / 100;
+    if (state.clock !== "off") lastFormat = state.clock;
+    renderKey = "";
+    tick();
+
+    clearInterval(cycleTimer);
+    if (state.cycle) cycleTimer = setInterval(() => {
+      const i = PALETTE_KEYS.indexOf(state.palette);
+      update({ palette: PALETTE_KEYS[(i + 1) % PALETTE_KEYS.length] }, { save: false });
+    }, 120000);
+  }
+
+  // user-facing change: apply, remember, and keep the address bar in sync
+  function update(patch, { save = true, announce = null } = {}) {
+    state = sanitize({ ...state, ...patch });
+    apply();
+    syncPanel();
+    if (save) {
+      store.set("state", state);
+      try { history.replaceState(null, "", "#" + toHash(state)); } catch {}
     }
-    document.body.style.backgroundColor = `rgb(${PALETTES[paletteIdx].bg.join(",")})`;
-    resetAuto();
-  }
-  let autoTimer;
-  function resetAuto() {
-    clearInterval(autoTimer);
-    autoTimer = setInterval(() => setPalette(paletteIdx + 1, false), 120000);
+    if (announce) say(announce);
   }
 
-  // ---------- Fullscreen ----------
+  const announceEl = document.getElementById("announce");
+  let sayTimer;
+  function say(text) {
+    announceEl.textContent = text;
+    announceEl.classList.add("show");
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => announceEl.classList.remove("show"), 2600);
+  }
+
+  const step = (keys, k, d) => keys[(keys.indexOf(k) + d + keys.length) % keys.length];
+
+  // =====================================================================
+  // Customize panel
+  // =====================================================================
+  const panel = document.getElementById("panel");
+  const fieldsEl = document.getElementById("fields");
+  const urlEl = document.getElementById("url");
+  let panelOpen = false;
+  const syncers = [];
+
+  function el(tag, attrs = {}, kids = []) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k === "style") n.style.cssText = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v);
+    }
+    for (const kid of [].concat(kids)) if (kid) n.append(kid);
+    return n;
+  }
+  function field(label, body, inline) {
+    const lab = el("div", { class: "field-label" }, [el("span", { text: label })]);
+    const f = el("div", { class: "field" + (inline ? " inline" : "") }, [lab, body]);
+    fieldsEl.append(f);
+    return lab;
+  }
+  function chips(cls, items, isOn, onPick) {
+    const wrap = el("div", { class: cls });
+    const btns = items.map(([value, content, title]) => {
+      const b = el("button", { type: "button", class: "chip", title: title || "", onclick: () => onPick(value) }, content);
+      wrap.append(b);
+      return [value, b];
+    });
+    syncers.push(() => btns.forEach(([v, b]) => b.setAttribute("aria-pressed", String(isOn(v)))));
+    return wrap;
+  }
+  function toggle(label, key) {
+    const sw = el("button", { type: "button", class: "switch", role: "switch", "aria-label": label, onclick: () => update({ [key]: !state[key] }) });
+    syncers.push(() => sw.setAttribute("aria-checked", String(!!state[key])));
+    field(label, sw, true);
+  }
+
+  function buildPanel() {
+    field("Presets", chips("presets",
+      PRESETS.map((p, i) => [i, [el("b", { text: i + 1 }), p.name], `#${i + 1}`]),
+      i => same(PRESETS[i].state, state),
+      i => update(PRESETS[i].state)));
+
+    field("Background", chips("chips",
+      SCENE_KEYS.map(k => [k, SCENES_META[k]]),
+      k => state.bg === k, k => update({ bg: k })));
+
+    const sw = el("div", { class: "swatches" });
+    const swBtns = PALETTE_KEYS.map(k => {
+      const p = PALETTES[k];
+      const b = el("button", {
+        type: "button", class: "swatch", title: p.name, "aria-label": p.name,
+        style: `background: conic-gradient(from 200deg, ${p.cols[0]}, ${p.cols[1]}, ${p.cols[2]}, ${p.cols[0]})`,
+        onclick: () => update({ palette: k }),
+      });
+      sw.append(b);
+      return [k, b];
+    });
+    const palLabel = field("Colors", sw);
+    const palName = el("output");
+    palLabel.append(palName);
+    syncers.push(() => {
+      swBtns.forEach(([k, b]) => b.setAttribute("aria-pressed", String(state.palette === k)));
+      palName.textContent = PALETTES[state.palette].name;
+    });
+
+    field("Clock font", chips("fonts",
+      FONT_KEYS.map(k => [k, [
+        el("span", { class: "sample", text: "9:41", style: `font-family:${FONTS[k].family};font-weight:${FONTS[k].weight}` }),
+        el("span", { class: "name", text: FONTS[k].name }),
+      ]]),
+      k => state.font === k, k => update({ font: k })));
+    fieldsEl.lastChild.querySelectorAll(".chip").forEach(b => b.classList.add("font-tile"));
+
+    field("Clock", chips("chips",
+      [["24", "24 hour"], ["12", "12 hour"], ["off", "Hidden"]],
+      v => state.clock === v, v => update({ clock: v })));
+
+    field("Size", chips("chips",
+      [["s", "Small"], ["m", "Medium"], ["l", "Large"], ["xl", "Huge"]],
+      v => state.size === v, v => update({ size: v })));
+
+    field("Position", chips("chips",
+      Object.entries(POSITIONS), v => state.pos === v, v => update({ pos: v })));
+
+    field("Clock color", chips("chips",
+      [["white", "White"], ["tint", "Tinted"]],
+      v => state.ink === v, v => update({ ink: v })));
+
+    toggle("Seconds", "seconds");
+    toggle("Date", "date");
+    toggle("Cycle colors every 2 min", "cycle");
+
+    const range = el("input", { type: "range", min: 0, max: 80, step: 5, "aria-label": "Dim",
+      oninput: e => update({ dim: +e.target.value }) });
+    const dimLabel = field("Dim", range);
+    const dimOut = el("output");
+    dimLabel.append(dimOut);
+    syncers.push(() => { range.value = state.dim; dimOut.textContent = state.dim ? `${state.dim}%` : "Off"; });
+  }
+
+  function syncPanel() {
+    syncers.forEach(f => f());
+    urlEl.value = shareURL(state);
+  }
+
+  function openPanel(open) {
+    panelOpen = open;
+    panel.classList.toggle("open", open);
+    document.body.classList.toggle("panel-open", open);
+    if (open) {
+      FONT_KEYS.forEach(loadFont);
+      syncPanel();
+      document.body.classList.remove("idle");
+    }
+    wake();
+  }
+
+  document.getElementById("closePanel").addEventListener("click", () => openPanel(false));
+  document.getElementById("gear").addEventListener("click", () => openPanel(!panelOpen));
+  const copyBtn = document.getElementById("copy");
+  copyBtn.addEventListener("click", async () => {
+    const text = urlEl.value;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { urlEl.select(); try { ok = document.execCommand("copy"); } catch {} }
+    copyBtn.textContent = ok ? "Copied" : "Select it";
+    if (!ok) urlEl.select();
+    setTimeout(() => copyBtn.textContent = "Copy", 1600);
+  });
+  urlEl.addEventListener("focus", () => urlEl.select());
+
+  // =====================================================================
+  // Fullscreen, idle, wake lock
+  // =====================================================================
   function toggleFullscreen() {
     try {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
@@ -328,50 +1030,71 @@
     } catch {}
   }
 
-  // ---------- Idle cursor & hint ----------
   const hint = document.getElementById("hint");
+  const gear = document.getElementById("gear");
   let idleTimer;
   function wake() {
     document.body.classList.remove("idle");
-    hint.classList.add("show");
+    hint.classList.toggle("show", !panelOpen);
+    gear.classList.toggle("show", !panelOpen);
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
+      if (panelOpen) return;
       document.body.classList.add("idle");
       hint.classList.remove("show");
+      gear.classList.remove("show");
     }, 2500);
   }
 
-  // ---------- Keep screen awake ----------
-  let wakeLock = null;
   async function requestWake() {
-    try { if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); } catch {}
+    try { if ("wakeLock" in navigator) await navigator.wakeLock.request("screen"); } catch {}
   }
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") requestWake(); });
 
-  // ---------- Events ----------
+  // =====================================================================
+  // Events
+  // =====================================================================
   window.addEventListener("resize", resize);
   window.addEventListener("mousemove", wake);
   window.addEventListener("touchstart", wake, { passive: true });
-  window.addEventListener("dblclick", toggleFullscreen);
+  window.addEventListener("dblclick", e => { if (!panel.contains(e.target)) toggleFullscreen(); });
+  window.addEventListener("hashchange", () => {
+    const parsed = parseURL();
+    if (parsed.state) { state = parsed.state; apply(); syncPanel(); store.set("state", state); }
+    if (parsed.setup) openPanel(true);
+  });
   window.addEventListener("keydown", e => {
     wake();
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, select, textarea")) return;
     const k = e.key.toLowerCase();
-    if (k === "f") toggleFullscreen();
-    else if (k === " " || k === "arrowright") { e.preventDefault(); setPalette(paletteIdx + 1); }
-    else if (k === "arrowleft") setPalette(paletteIdx - 1);
-    else if (k === "c") { showClock = !showClock; store.set("clock", showClock); applyClock(); }
-    else if (k === "h") { use24 = !use24; store.set("h24", use24); tick(); }
+    if (k === "escape" && panelOpen) openPanel(false);
+    else if (k === "s") openPanel(!panelOpen);
+    else if (k === "f") toggleFullscreen();
+    else if (/^[1-9]$/.test(k)) { const p = PRESETS[+k - 1]; update(p.state, { announce: p.name }); }
+    else if (k === " " || k === "arrowright" || k === "arrowleft") {
+      e.preventDefault();
+      const next = step(PALETTE_KEYS, state.palette, k === "arrowleft" ? -1 : 1);
+      update({ palette: next }, { announce: PALETTES[next].name });
+    }
+    else if (k === "b") { const next = step(SCENE_KEYS, state.bg, e.shiftKey ? -1 : 1); update({ bg: next }, { announce: SCENES_META[next] }); }
+    else if (k === "t") { const next = step(FONT_KEYS, state.font, e.shiftKey ? -1 : 1); update({ font: next }, { announce: FONTS[next].name }); }
+    else if (k === "c") update({ clock: state.clock === "off" ? lastFormat : "off" });
+    else if (k === "h") update({ clock: state.clock === "12" ? "24" : "12" });
+    else if (k === "d") update({ date: !state.date });
   });
 
-  // ---------- Start ----------
-  document.body.style.backgroundColor = `rgb(${PALETTES[paletteIdx].bg.join(",")})`;
+  // =====================================================================
+  // Start
+  // =====================================================================
+  buildPanel();
+  apply();
   resize();
-  applyClock();
-  tick();
   setInterval(tick, 1000);
-  resetAuto();
   requestWake();
   wake();
+  if (initial.setup) openPanel(true);
+  syncPanel();
   requestAnimationFrame(frame);
 })();
 </script>
